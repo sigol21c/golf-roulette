@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>골프 조편성 룰렛 - 9명 / 3개 조</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --bg1: #06351f;
+      --bg2: #0d6b3d;
+      --card: rgba(255, 255, 255, 0.94);
+      --ink: #102116;
+      --muted: #5b6b60;
+      --accent: #f1c34e;
+      --accent2: #2d8f5d;
+      --danger: #c13f2f;
+      --line: rgba(16, 33, 22, 0.12);
+      --shadow: 0 20px 70px rgba(0, 0, 0, 0.28);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 18% 18%, rgba(241, 195, 78, 0.34), transparent 28%),
+        radial-gradient(circle at 86% 12%, rgba(255, 255, 255, 0.18), transparent 25%),
+        linear-gradient(135deg, var(--bg1), var(--bg2));
+      display: grid;
+      place-items: center;
+      padding: 28px 14px;
+    }
+
+    .app {
+      width: min(1080px, 100%);
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 20px;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .hero { padding: 30px; position: relative; }
+    .eyebrow { font-size: 14px; font-weight: 800; color: var(--accent2); letter-spacing: 0.08em; }
+    h1 { margin: 8px 0 8px; font-size: clamp(30px, 5vw, 52px); letter-spacing: -0.06em; line-height: 1.02; }
+    .sub { color: var(--muted); margin: 0; line-height: 1.6; }
+
+    .roulette-wrap {
+      display: grid;
+      place-items: center;
+      min-height: 390px;
+      padding: 18px 0 8px;
+      position: relative;
+    }
+
+    .pointer {
+      width: 0;
+      height: 0;
+      border-left: 18px solid transparent;
+      border-right: 18px solid transparent;
+      border-top: 38px solid #d22d20;
+      filter: drop-shadow(0 4px 5px rgba(0,0,0,.25));
+      margin-bottom: -16px;
+      z-index: 5;
+    }
+
+    .roulette-stage {
+      position: relative;
+      width: min(350px, 84vw);
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+    }
+
+    .roulette {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      position: relative;
+      display: grid;
+      place-items: center;
+      background:
+        conic-gradient(from 0deg,
+          #f8d66b 0deg 40deg,
+          #ffffff 40deg 80deg,
+          #66bd83 80deg 120deg,
+          #ffffff 120deg 160deg,
+          #f8d66b 160deg 200deg,
+          #ffffff 200deg 240deg,
+          #66bd83 240deg 280deg,
+          #ffffff 280deg 320deg,
+          #f8d66b 320deg 360deg);
+      border: 12px solid #ffffff;
+      box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.08), 0 18px 48px rgba(0, 0, 0, 0.24);
+      transition: transform 2.7s cubic-bezier(.10,.72,.12,1);
+      transform: rotate(0deg);
+      overflow: hidden;
+    }
+
+    .roulette::before {
+      content: "";
+      position: absolute;
+      inset: 78px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.08);
+      z-index: 2;
+    }
+
+    .roulette::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background:
+        linear-gradient(90deg, transparent calc(50% - 1px), rgba(16,33,22,.18) 50%, transparent calc(50% + 1px)),
+        linear-gradient(50deg, transparent calc(50% - 1px), rgba(16,33,22,.12) 50%, transparent calc(50% + 1px)),
+        linear-gradient(90deg, transparent calc(50% - 1px), rgba(16,33,22,.12) 50%, transparent calc(50% + 1px));
+      opacity: .65;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .wheel-label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 92px;
+      margin-left: -46px;
+      margin-top: -14px;
+      transform: rotate(var(--angle)) translateY(-125px) rotate(calc(-1 * var(--angle)));
+      transform-origin: center;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 950;
+      letter-spacing: -0.05em;
+      color: #12341e;
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid rgba(16, 33, 22, 0.12);
+      border-radius: 999px;
+      padding: 4px 6px;
+      white-space: nowrap;
+      z-index: 3;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    }
+
+    .wheel-label.used {
+      color: rgba(16, 33, 22, 0.38);
+      background: rgba(230, 235, 230, 0.72);
+      text-decoration: line-through;
+    }
+
+    .center-display {
+      position: absolute;
+      z-index: 4;
+      width: 56%;
+      min-height: 112px;
+      border-radius: 28px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      background: linear-gradient(180deg, #fff, #f8f7ef);
+      border: 1px solid rgba(16, 33, 22, 0.12);
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.16);
+      pointer-events: none;
+    }
+
+    .center-display .label { font-size: 13px; color: var(--muted); font-weight: 800; margin-bottom: 4px; }
+    .center-display .name { font-size: clamp(28px, 4vw, 42px); font-weight: 950; letter-spacing: -0.06em; }
+    .center-display.selected { outline: 4px solid rgba(241, 195, 78, .55); }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding-top: 10px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 18px;
+      padding: 16px 18px;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      color: #102116;
+      background: #eef4ef;
+      transition: transform .12s ease, filter .12s ease, opacity .12s ease;
+    }
+    button:hover { transform: translateY(-1px); filter: brightness(1.01); }
+    button:active { transform: translateY(1px); }
+    button.primary { background: linear-gradient(135deg, #ffe28a, #f1c34e); }
+    button.green { background: linear-gradient(135deg, #75d197, #35a565); color: white; }
+    button.danger { color: white; background: linear-gradient(135deg, #e15b4c, #b83327); }
+    button:disabled { cursor: not-allowed; opacity: .55; transform: none; }
+
+    .side { padding: 24px; }
+    .progress { display: flex; gap: 8px; margin: 16px 0 22px; }
+    .dot { flex: 1; height: 10px; border-radius: 99px; background: #dfe7e1; overflow: hidden; }
+    .dot.done { background: linear-gradient(90deg, #35a565, #f1c34e); }
+
+    .section-title { font-size: 18px; font-weight: 900; margin: 18px 0 10px; }
+    .remaining { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 8px 11px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .chip.used { color: #9aa4a0; text-decoration: line-through; background: #f3f5f3; }
+
+    .groups { display: grid; gap: 10px; }
+    .group {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 18px;
+      padding: 14px;
+    }
+    .group strong { display: block; color: var(--accent2); margin-bottom: 8px; }
+    .group .members { min-height: 28px; font-size: 17px; font-weight: 850; line-height: 1.55; }
+
+    .result-box {
+      width: 100%;
+      min-height: 112px;
+      margin-top: 10px;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: #f8faf8;
+      color: #203327;
+      font-size: 14px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .footer-note { color: var(--muted); font-size: 13px; line-height: 1.55; margin-top: 14px; }
+
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+      .hero, .side { padding: 22px; }
+      .controls { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 430px) {
+      .wheel-label { font-size: 13px; width: 82px; margin-left: -41px; transform: rotate(var(--angle)) translateY(-112px) rotate(calc(-1 * var(--angle))); }
+      .center-display { width: 58%; min-height: 100px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="panel hero">
+      <div class="eyebrow">GOLF TEAM ROULETTE</div>
+      <h1>골프<br>조편성 룰렛</h1>
+      <p class="sub">룰렛에 9명의 이름이 표시됩니다. 룰렛이 돌다가 포인터가 멈춘 이름이 선택되고, 선택된 이름은 가운데에 읽기 쉽게 고정 표시됩니다.</p>
+
+      <div class="roulette-wrap" aria-live="polite">
+        <div class="pointer" title="선택 포인터"></div>
+        <div class="roulette-stage">
+          <div class="roulette" id="wheel">
+            <span class="wheel-label" data-name="법인장님" style="--angle:20deg">법인장님</span>
+            <span class="wheel-label" data-name="권성욱" style="--angle:60deg">권성욱</span>
+            <span class="wheel-label" data-name="박금석" style="--angle:100deg">박금석</span>
+            <span class="wheel-label" data-name="남욱" style="--angle:140deg">남욱</span>
+            <span class="wheel-label" data-name="박선영" style="--angle:180deg">박선영</span>
+            <span class="wheel-label" data-name="노재승" style="--angle:220deg">노재승</span>
+            <span class="wheel-label" data-name="송승진" style="--angle:260deg">송승진</span>
+            <span class="wheel-label" data-name="윤영진" style="--angle:300deg">윤영진</span>
+            <span class="wheel-label" data-name="손효식" style="--angle:340deg">손효식</span>
+          </div>
+          <div class="center-display" id="centerDisplay">
+            <div>
+              <div class="label" id="displayLabel">대기 중</div>
+              <div class="name" id="displayName">시작</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="primary" id="pickBtn" onclick="pickOne()">다음 한 명 추첨</button>
+        <button class="green" id="autoBtn" onclick="autoPick()">전체 자동 추첨</button>
+        <button id="copyBtn" onclick="copyResult()">결과 복사</button>
+        <button class="danger" id="resetBtn" onclick="resetAll()">처음부터 다시</button>
+      </div>
+    </section>
+
+    <aside class="panel side">
+      <div class="section-title">진행률</div>
+      <div class="progress" id="progress"></div>
+
+      <div class="section-title">남은 명단</div>
+      <div class="remaining" id="remaining"></div>
+
+      <div class="section-title">조편성 결과</div>
+      <div class="groups" id="groups"></div>
+
+      <div class="section-title">복사용 텍스트</div>
+      <div class="result-box" id="resultText">아직 추첨 전입니다.</div>
+      <p class="footer-note">팁: 이메일에서 첨부파일을 다운로드한 뒤 더블클릭하면 브라우저에서 바로 실행됩니다. 인터넷 연결 없이도 작동합니다.</p>
+    </aside>
+  </main>
+
+  <script>
+    var originalNames = ["법인장님", "권성욱", "박금석", "남욱", "박선영", "노재승", "송승진", "윤영진", "손효식"];
+    var segmentSize = 360 / originalNames.length;
+    var remaining = originalNames.slice(0);
+    var picked = [];
+    var spinning = false;
+    var rotation = 0;
+
+    var wheel = document.getElementById('wheel');
+    var centerDisplay = document.getElementById('centerDisplay');
+    var displayLabel = document.getElementById('displayLabel');
+    var displayName = document.getElementById('displayName');
+    var pickBtn = document.getElementById('pickBtn');
+    var autoBtn = document.getElementById('autoBtn');
+    var resetBtn = document.getElementById('resetBtn');
+    var copyBtn = document.getElementById('copyBtn');
+    var remainingEl = document.getElementById('remaining');
+    var groupsEl = document.getElementById('groups');
+    var progressEl = document.getElementById('progress');
+    var resultTextEl = document.getElementById('resultText');
+
+    function randomIndex(max) {
+      return Math.floor(Math.random() * max);
+    }
+
+    function indexOfName(arr, name) {
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i] === name) return i;
+      }
+      return -1;
+    }
+
+    function formatGroups() {
+      var lines = [];
+      for (var i = 0; i < 3; i++) {
+        var members = picked.slice(i * 3, i * 3 + 3);
+        lines.push((i + 1) + '조: ' + (members.length ? members.join(', ') : '(대기)'));
+      }
+      return lines.join('\n');
+    }
+
+    function updateWheelLabels() {
+      var labels = document.getElementsByClassName('wheel-label');
+      for (var i = 0; i < labels.length; i++) {
+        var name = labels[i].getAttribute('data-name');
+        if (indexOfName(remaining, name) === -1) {
+          labels[i].className = 'wheel-label used';
+        } else {
+          labels[i].className = 'wheel-label';
+        }
+      }
+    }
+
+    function render() {
+      var html = '';
+      for (var i = 0; i < originalNames.length; i++) {
+        var name = originalNames[i];
+        var used = indexOfName(remaining, name) === -1;
+        html += '<span class="chip ' + (used ? 'used' : '') + '">' + name + '</span>';
+      }
+      remainingEl.innerHTML = html;
+
+      html = '';
+      for (var j = 0; j < originalNames.length; j++) {
+        html += '<span class="dot ' + (j < picked.length ? 'done' : '') + '"></span>';
+      }
+      progressEl.innerHTML = html;
+
+      html = '';
+      for (var g = 0; g < 3; g++) {
+        var members = picked.slice(g * 3, g * 3 + 3);
+        html += '<div class="group"><strong>' + (g + 1) + '조</strong><div class="members">' + (members.length ? members.join(' · ') : '대기 중') + '</div></div>';
+      }
+      groupsEl.innerHTML = html;
+
+      resultTextEl.textContent = picked.length ? formatGroups() : '아직 추첨 전입니다.';
+      pickBtn.disabled = spinning || remaining.length === 0;
+      autoBtn.disabled = spinning || remaining.length === 0;
+      updateWheelLabels();
+    }
+
+    function targetRotationForName(name) {
+      var originalIndex = indexOfName(originalNames, name);
+      var segmentCenter = originalIndex * segmentSize + segmentSize / 2;
+      var currentTurns = Math.ceil(rotation / 360);
+      var extraTurns = 4 + randomIndex(3);
+      return (currentTurns + extraTurns) * 360 - segmentCenter;
+    }
+
+    function pickOne() {
+      if (spinning || remaining.length === 0) return;
+      spinning = true;
+      centerDisplay.className = 'center-display';
+      render();
+
+      var idx = randomIndex(remaining.length);
+      var selected = remaining.splice(idx, 1)[0];
+      var orderNo = picked.length + 1;
+      var groupNo = Math.ceil(orderNo / 3);
+
+      displayLabel.textContent = orderNo + '번째 추첨 중...';
+      displayName.textContent = '룰렛 회전 중';
+      rotation = targetRotationForName(selected);
+      wheel.style.transform = 'rotate(' + rotation + 'deg)';
+
+      window.setTimeout(function () {
+        picked.push(selected);
+        displayLabel.textContent = groupNo + '조 / ' + orderNo + '번째 확정';
+        displayName.textContent = selected;
+        centerDisplay.className = 'center-display selected';
+        spinning = false;
+        render();
+        if (remaining.length === 0) {
+          displayLabel.textContent = '조편성 완료';
+        }
+      }, 2800);
+    }
+
+    function autoPick() {
+      if (spinning || remaining.length === 0) return;
+      pickOne();
+      window.setTimeout(function next() {
+        if (remaining.length > 0) {
+          pickOne();
+          window.setTimeout(next, 3200);
+        }
+      }, 3200);
+    }
+
+    function resetAll() {
+      remaining = originalNames.slice(0);
+      picked = [];
+      spinning = false;
+      rotation = 0;
+      wheel.style.transition = 'none';
+      wheel.style.transform = 'rotate(0deg)';
+      wheel.offsetHeight;
+      wheel.style.transition = 'transform 2.7s cubic-bezier(.10,.72,.12,1)';
+      centerDisplay.className = 'center-display';
+      displayLabel.textContent = '대기 중';
+      displayName.textContent = '시작';
+      render();
+    }
+
+    function copyResult() {
+      var text = picked.length ? formatGroups() : '아직 추첨 전입니다.';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          copyBtn.textContent = '복사 완료';
+          window.setTimeout(function () { copyBtn.textContent = '결과 복사'; }, 1200);
+        }, function () {
+          window.alert(text);
+        });
+      } else {
+        window.alert(text);
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
